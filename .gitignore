@@ -23,6 +23,7 @@ vgcore.*
 .idea/
 *.swp
 *.swo
+*.kdev4
 
 # Operating-system files
 .DS_Store

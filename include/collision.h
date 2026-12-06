@@ -35,7 +35,7 @@ void CollisionResolveTileAxis(Entity *entity, const Level *level, bool isXAxis);
 /* Wall‑slide queries (refactored to use CollisionCheckTileEdge) */
 bool CollisionCheckWallLeft(const Level *level, float x, float y, float height);
 bool CollisionCheckWallRight(const Level *level, float x, float y, float width,
-                             float height);
+float height);
 
 bool CollisionCheckAABBForTileType(const Level *level, float x, float y,
                                    float width, float height,

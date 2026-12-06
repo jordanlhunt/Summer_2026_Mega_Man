@@ -1,6 +1,23 @@
 #include "collision.h"
+#include "config.h"
 #include "entity.h"
 #include "level.h"
+#include <math.h>
+
+typedef struct TileRange {
+  int startX;
+  int startY;
+  int endX;
+  int endY;
+} TileRange;
+
+static TileRange TileRangeForBox(float x, float y, float width, float height) {
+  return (TileRange){
+      .startX = (int)floorf(x / TILE_SIZE),
+      .startY = (int)floorf(y / TILE_SIZE),
+      .endX = (int)floorf((x + width - TILE_EDGE_EPSILON) / TILE_SIZE),
+      .endY = (int)floorf((y + height - TILE_EDGE_EPSILON) / TILE_SIZE)};
+}
 
 // ------------------------------------------------------------
 // Basic tile collision
@@ -10,17 +27,25 @@ static bool CollisionIsSolidTile(const Level *level, int tileX, int tileY) {
   return (tile == TILE_SOLID || tile == TILE_BREAKABLE);
 }
 // ------------------------------------------------------------
+// Wall collision
+// ------------------------------------------------------------
+
+static bool CollisionCheckWallSide(const Level *level, int tileX, float y,
+                                   float height) {
+  int topTileY = (int)floorf((y + WALL_PROBE_INSET) / TILE_SIZE);
+  int bottomTileY = (int)(floorf(y + height - WALL_PROBE_INSET) / TILE_SIZE);
+  return CollisionCheckTileEdge(level, tileX, topTileY, bottomTileY, true);
+}
+
+// ------------------------------------------------------------
 // Remove a tile upon collision
 // ------------------------------------------------------------
 void CollisionRemoveTilesOfType(Level *level, float x, float y, float width,
                                 float height, unsigned char tileType) {
   // Scan overlapping tiles for breaking blocks
-  int startTileX = (int)floorf(x / TILE_SIZE);
-  int endTileX = (int)floorf((x + width - 0.01f) / TILE_SIZE);
-  int startTileY = (int)floorf(y / TILE_SIZE);
-  int endTileY = (int)floorf((y + height - 0.01f) / TILE_SIZE);
-  for (int tileY = startTileY; tileY <= endTileY; tileY++) {
-    for (int tileX = startTileX; tileX <= endTileX; tileX++) {
+  TileRange tileRange = TileRangeForBox(x, y, width, height);
+  for (int tileY = tileRange.startY; tileY <= tileRange.endY; tileY++) {
+    for (int tileX = tileRange.startX; tileX <= tileRange.endX; tileX++) {
       if (tileX < 0 || tileX >= level->width || tileY < 0 ||
           tileY >= level->height) {
         continue;
@@ -57,12 +82,9 @@ bool CollisionCheckTileEdge(const Level *level, int edgeTile, int startTile,
 // ------------------------------------------------------------
 bool CollisionCheckAABB(const Level *level, float x, float y, float width,
                         float height) {
-  int startTileX = (int)floorf(x / TILE_SIZE);
-  int endTileX = (int)floorf((x + width - 0.01f) / TILE_SIZE);
-  int startTileY = (int)floorf(y / TILE_SIZE);
-  int endTileY = (int)floorf((y + height - 0.01f) / TILE_SIZE);
-  for (int tileY = startTileY; tileY <= endTileY; tileY++) {
-    for (int tileX = startTileX; tileX <= endTileX; tileX++) {
+  TileRange tileRange = TileRangeForBox(x, y, width, height);
+  for (int tileY = tileRange.startY; tileY <= tileRange.endY; tileY++) {
+    for (int tileX = tileRange.startX; tileX <= tileRange.endX; tileX++) {
       if (CollisionIsSolidTile(level, tileX, tileY)) {
         return true;
       }
@@ -76,17 +98,16 @@ bool CollisionCheckAABB(const Level *level, float x, float y, float width,
 static bool FindFirstOverlappingTile(const Level *level, float x, float y,
                                      float width, float height, int *outTileX,
                                      int *outTileY) {
-  int startTileX = (int)floorf(x / TILE_SIZE);
-  int endTileX = (int)floorf((x + width - 0.01f) / TILE_SIZE);
-  int startTileY = (int)floorf(y / TILE_SIZE);
-  int endTileY = (int)floorf((y + height - 0.01f) / TILE_SIZE);
-  for (int tileY = startTileY; tileY <= endTileY; tileY++) {
-    for (int tileX = startTileX; tileX <= endTileX; tileX++) {
+  TileRange tileRange = TileRangeForBox(x, y, width, height);
+  for (int tileY = tileRange.startY; tileY <= tileRange.endY; tileY++) {
+    for (int tileX = tileRange.startX; tileX <= tileRange.endX; tileX++) {
       if (CollisionIsSolidTile(level, tileX, tileY)) {
-        if (outTileX)
+        if (outTileX) {
           *outTileX = tileX;
-        if (outTileY)
+        }
+        if (outTileY) {
           *outTileY = tileY;
+        }
         return true;
       }
     }
@@ -129,32 +150,25 @@ void CollisionResolveTileAxis(Entity *boundingBox, const Level *level,
 // ------------------------------------------------------------
 // Wall‑side checks
 // ------------------------------------------------------------
+
 bool CollisionCheckWallLeft(const Level *level, float x, float y,
                             float height) {
-  int tileX = (int)floorf((x - 1.0f) / TILE_SIZE);
-  int tileYTop = (int)floorf((y + 2.0f) / TILE_SIZE);
-  int tileYBottom = (int)floorf((y + height - 2.0f) / TILE_SIZE);
-  return CollisionCheckTileEdge(level, tileX, tileYTop, tileYBottom, true);
+  int tileX = (int)floorf((x - WALL_PROBE_INSET) / TILE_SIZE);
+  return CollisionCheckWallSide(level, tileX, y, height);
 }
 bool CollisionCheckWallRight(const Level *level, float x, float y, float width,
                              float height) {
-  int tileX = (int)floorf((x + width + 1.0f) / TILE_SIZE);
-  int tileYTop = (int)floorf((y + 2.0f) / TILE_SIZE);
-  int tileYBottom = (int)floorf((y + height - 2.0f) / TILE_SIZE);
-  return CollisionCheckTileEdge(level, tileX, tileYTop, tileYBottom, true);
+  int tileX = (int)floor((x + width + WALL_PROBE_DISTANCE) / TILE_SIZE);
+  return CollisionCheckWallSide(level, tileX, y, height);
 }
 
 bool CollisionFindTileOfType(const Level *level, float x, float y, float width,
                              float height, unsigned char tileType,
                              int *outTileX, int *outTileY) {
-  int startTileX = (int)floorf(x / TILE_SIZE);
-  int startTileY = (int)floorf(y / TILE_SIZE);
-  int endTileX = (int)floorf((x + width - .01f) / TILE_SIZE);
-  int endTileY = (int)floorf((y + height - .01f) / TILE_SIZE);
-  for (int tileY = startTileY; tileY <= endTileY; tileY++) {
-    for (int tileX = startTileX; tileX <= endTileX; tileX++) {
+  TileRange tileRange = TileRangeForBox(x, y, width, height);
+  for (int tileY = tileRange.startY; tileY <= tileRange.endY; tileY++) {
+    for (int tileX = tileRange.startX; tileX <= tileRange.endX; tileX++) {
       if (LevelGetTile(level, tileX, tileY) != tileType) {
-
         continue;
       }
       if (outTileX != NULL) {
