@@ -119,6 +119,9 @@ static bool FindFirstOverlappingTile(const Level *level, float x, float y,
 // ------------------------------------------------------------
 void CollisionResolveTileAxis(Entity *boundingBox, const Level *level,
                               bool isXAxis) {
+ assert(boundingBox != NULL);
+ assert(level != NULL);
+
   for (int iteration = 0; iteration < MAX_COLLISION_ITERATIONS; iteration++) {
     int tileX, tileY;
     if (!FindFirstOverlappingTile(level, boundingBox->x, boundingBox->y,
