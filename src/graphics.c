@@ -215,7 +215,7 @@ static void InvincibleFrameFlicker(const Player *player)
 void CameraUpdate(Camera *camera, float targetX, float targetY,
                   const Level *level, float deltaTime)
 {
-    float maxCameraX = LevelGetWidthPixels(level) * TILE_SIZE - SCREEN_WIDTH;
+    float maxCameraX = LevelGetWidthPixels(level)  - SCREEN_WIDTH;
     float maxCameraY = LevelGetHeightPixels(level) - SCREEN_HEIGHT;
     float clampMaxX = maxCameraX;
     if (clampMaxX < 0) {
