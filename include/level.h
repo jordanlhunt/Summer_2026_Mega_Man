@@ -20,8 +20,7 @@
 
 typedef struct Level {
   bool hasPlayerSpawn;
-
-  float playerSpawnX;
+  bool renderDirty float playerSpawnX;
   float playerSpawnY;
   int height;
   int levelEnemiesCount;
